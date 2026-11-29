@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ask the Librarian</title>
+<style>
+  :root { --blue: #0a6ed1; --ink: #1d2d3e; --muted: #556b82; --line: #d9e0e7; --bg: #f5f6f7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "72", "Segoe UI", Arial, sans-serif; color: var(--ink); background: var(--bg); }
+  header { background: #fff; border-bottom: 1px solid var(--line); padding: 14px 24px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  main { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+  .step { font-size: 12px; font-weight: 700; color: var(--blue); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+  h2 { margin: 0 0 10px; font-size: 16px; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; font: inherit; padding: 9px 12px; border: 1px solid #89919a; border-radius: 6px; }
+  button { font: inherit; padding: 9px 16px; border: 0; border-radius: 6px; background: var(--blue); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  .examples { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .examples button { background: #eaf2fb; color: var(--blue); padding: 5px 10px; font-size: 13px; }
+  .src { border-top: 1px solid var(--line); padding: 10px 0; display: grid; grid-template-columns: 150px 1fr; gap: 12px; }
+  .src:first-of-type { border-top: 0; }
+  .score { font-weight: 700; font-size: 18px; }
+  .bar { height: 6px; background: #e5e9ee; border-radius: 3px; margin-top: 4px; }
+  .bar > div { height: 100%; background: var(--blue); border-radius: 3px; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  pre { white-space: pre-wrap; background: #f6f8fa; border: 1px solid var(--line); border-radius: 6px; padding: 10px; font-size: 12.5px; margin: 0; }
+  .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; margin-left: 8px; vertical-align: middle; }
+  .offline { background: #fff3d6; color: #8a5a00; }
+  .online { background: #e3f5e8; color: #1e6b37; }
+  .answer { font-size: 15px; line-height: 1.5; white-space: pre-wrap; }
+  .hidden { display: none; }
+  .error { color: #b00; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 Ask the Librarian</h1>
+  <p>A RAG demo on the bookshop: your question is matched by <em>meaning</em> against book summaries and reviews.</p>
+</header>
+<main>
+  <div class="card">
+    <div class="step">Your question</div>
+    <form id="form">
+      <input id="q" placeholder="e.g. I'm new to ABAP, where should I start?" autocomplete="off">
+      <button id="ask">Ask</button>
+    </form>
+    <div class="examples">
+      <button data-q="I'm new to ABAP, where should I start?">I'm new to ABAP, where should I start?</button>
+      <button data-q="Which book explains draft handling?">Which book explains draft handling?</button>
+      <button data-q="How do I make my database queries faster?">How do I make my database queries faster?</button>
+      <button data-q="I want to build UIs without writing JavaScript">I want to build UIs without writing JavaScript</button>
+    </div>
+    <p id="err" class="error hidden"></p>
+  </div>
+
+  <div id="result" class="hidden">
+    <div class="card">
+      <div class="step">① Retrieve – the 3 most similar passages</div>
+      <p class="meta" style="margin-top:0">Similarity is the cosine between the question's vector and each passage's vector (1 = same meaning, 0 = unrelated).</p>
+      <div id="sources"></div>
+    </div>
+    <div class="card">
+      <div class="step">② Augment – the prompt built for the LLM</div>
+      <pre id="prompt"></pre>
+    </div>
+    <div class="card">
+      <div class="step">③ Generate – the answer <span id="mode" class="badge"></span></div>
+      <div id="answer" class="answer"></div>
+    </div>
+  </div>
+</main>
+<script>
+  const $ = id => document.getElementById(id)
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+
+  async function ask(question) {
+    $('err').classList.add('hidden')
+    $('ask').disabled = true; $('ask').textContent = 'Thinking…'
+    try {
+      const res = await fetch('/odata/v4/book/askLibrarian', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question })
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error?.message || res.statusText)
+
+      $('sources').innerHTML = data.sources.map(s => `
+        <div class="src">
+          <div>
+            <div class="score">${Number(s.score).toFixed(2)}</div>
+            <div class="bar"><div style="width:${Math.max(0, s.score) * 100}%"></div></div>
+            <div class="meta">${esc(s.source)} · ${esc(s.book)}</div>
+          </div>
+          <div>${esc(s.text)}</div>
+        </div>`).join('')
+      $('prompt').textContent = data.prompt
+      $('answer').textContent = data.answer
+      const offline = data.mode === 'offline'
+      $('mode').textContent = data.mode
+      $('mode').className = 'badge ' + (offline ? 'offline' : 'online')
+      $('result').classList.remove('hidden')
+    } catch (e) {
+      $('err').textContent = 'Error: ' + e.message
+      $('err').classList.remove('hidden')
+    } finally {
+      $('ask').disabled = false; $('ask').textContent = 'Ask'
+    }
+  }
+
+  $('form').addEventListener('submit', e => { e.preventDefault(); const q = $('q').value.trim(); if (q) ask(q) })
+  document.querySelectorAll('.examples button').forEach(b =>
+    b.addEventListener('click', () => { $('q').value = b.dataset.q; ask(b.dataset.q) }))
+</script>
+</body>
+</html>

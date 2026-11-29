@@ -1,0 +1,11 @@
+node_modules/
+gen/
+mta_archives/
+*.mtar
+.*_mta_build_tmp/
+Makefile_*.mta
+*.sqlite
+*.db
+.cdsrc-private.json
+default-env.json
+**/app/router/resources/

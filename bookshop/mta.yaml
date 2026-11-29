@@ -1,0 +1,84 @@
+_schema-version: "3.2"
+ID: bookshop
+description: Bookshop - CAP service on SAP HANA Cloud with a Fiori elements app
+version: 1.0.0
+
+parameters:
+  enable-parallel-deployments: true
+
+build-parameters:
+  before-all:
+    - builder: custom
+      commands:
+        - npm install
+        - npx cds build --production
+
+modules:
+  # ---------------------------------------------------------------- CAP OData service
+  - name: bookshop-srv
+    type: nodejs
+    path: gen/srv
+    parameters:
+      buildpack: nodejs_buildpack
+      memory: 256M
+      disk-quota: 1024M
+      readiness-health-check-type: http
+      readiness-health-check-http-endpoint: /health
+    build-parameters:
+      builder: npm
+    provides:
+      - name: srv-api
+        properties:
+          srv-url: ${default-url}
+    requires:
+      - name: bookshop-db
+      - name: bookshop-uaa
+
+  # ---------------------------------------------------------------- HANA HDI deployer (tables + CSV data)
+  - name: bookshop-db-deployer
+    type: hdb
+    path: gen/db
+    parameters:
+      buildpack: nodejs_buildpack
+      memory: 256M
+      disk-quota: 1024M
+    requires:
+      - name: bookshop-db
+
+  # ---------------------------------------------------------------- Approuter: login + Fiori app + /odata proxy
+  - name: bookshop
+    type: approuter.nodejs
+    path: app/router
+    parameters:
+      memory: 256M
+      disk-quota: 512M
+    build-parameters:
+      builder: custom
+      commands:
+        - node copy-ui.cjs          # copies app/books/webapp + app/images into ./resources
+      ignore:
+        - node_modules/
+    requires:
+      - name: srv-api
+        group: destinations
+        properties:
+          name: srv-api
+          url: ~{srv-url}
+          forwardAuthToken: true
+      - name: bookshop-uaa
+
+resources:
+  # HDI container inside the SAP HANA Cloud instance of the space
+  - name: bookshop-db
+    type: com.sap.xs.hdi-container
+    parameters:
+      service: hana
+      service-plan: hdi-shared
+
+  - name: bookshop-uaa
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: xsuaa
+      service-plan: application
+      service-name: bookshop-xsuaa
+      path: ./xs-security.json

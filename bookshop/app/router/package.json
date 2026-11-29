@@ -1,0 +1,15 @@
+{
+  "name": "bookshop-router",
+  "version": "1.0.0",
+  "description": "Approuter for the bookshop: XSUAA login, serves the Fiori app and proxies /odata to the CAP service",
+  "private": true,
+  "dependencies": {
+    "@sap/approuter": "^23"
+  },
+  "engines": {
+    "node": "^22.0.0"
+  },
+  "scripts": {
+    "start": "node node_modules/@sap/approuter/approuter.js"
+  }
+}

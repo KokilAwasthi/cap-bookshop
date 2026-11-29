@@ -1,0 +1,7 @@
+ID,book_ID,rating,text
+a1b2c3d4-0001-4000-8000-000000000001,7d6f0c1e-5a2b-4c3d-9e8f-111111111111,5,Must-read for every ABAP developer. Clear rules with good examples.
+a1b2c3d4-0002-4000-8000-000000000002,7d6f0c1e-5a2b-4c3d-9e8f-111111111111,4,Very practical. Some chapters could be shorter.
+a1b2c3d4-0003-4000-8000-000000000003,7d6f0c1e-5a2b-4c3d-9e8f-222222222222,5,Best hands-on introduction to RAP: managed scenario and draft explained well.
+a1b2c3d4-0004-4000-8000-000000000004,7d6f0c1e-5a2b-4c3d-9e8f-222222222222,3,Good content but the examples need a newer release.
+a1b2c3d4-0005-4000-8000-000000000005,7d6f0c1e-5a2b-4c3d-9e8f-333333333333,4,Great overview of the new SQL syntax and CDS features.
+a1b2c3d4-0006-4000-8000-000000000006,7d6f0c1e-5a2b-4c3d-9e8f-444444444444,5,Explains annotations step by step. Helped me build my first List Report.
